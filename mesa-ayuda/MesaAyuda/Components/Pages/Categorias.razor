@@ -1,0 +1,56 @@
+@page "/categorias"
+@inject CategoriaService Cats
+
+<PageTitle>Categorías</PageTitle>
+<h1 class="h3">Categorías</h1>
+@if (mensaje != null) { <div class="alert @(ok ? "alert-success" : "alert-warning")">@mensaje</div> }
+
+<div class="card mb-3"><div class="card-body">
+    <h2 class="h6">@(form.Id == 0 ? "Nueva categoría" : $"Editar categoría #{form.Id}")</h2>
+    <div class="row g-2">
+        <div class="col-md-6"><input class="form-control" placeholder="Nombre *" @bind="form.Nombre" @bind:event="oninput" /></div>
+        <div class="col-auto">
+            <button class="btn btn-primary" @onclick="GuardarAsync">Guardar</button>
+            @if (form.Id != 0) { <button class="btn btn-secondary" @onclick="() => form = new()">Cancelar</button> }
+        </div>
+    </div>
+</div></div>
+
+@if (lista == null) { <p>Cargando…</p> }
+else if (lista.Count == 0) { <div class="alert alert-info">No hay categorías registradas.</div> }
+else
+{
+    <table class="table table-striped" style="max-width:600px">
+        <thead><tr><th>ID</th><th>Nombre</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var c in lista)
+        {
+            <tr><td>@c.Id</td><td>@c.Nombre</td>
+                <td><button class="btn btn-sm btn-outline-secondary" @onclick="() => form = new Categoria { Id = c.Id, Nombre = c.Nombre }">Editar</button></td></tr>
+        }
+        </tbody>
+    </table>
+}
+
+@code {
+    List<Categoria>? lista;
+    Categoria form = new();
+    string? mensaje;
+    bool ok;
+
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    async Task CargarAsync()
+    {
+        try { lista = await Cats.ListarAsync(); }
+        catch (Exception) { lista = new(); ok = false; mensaje = "No se pudo obtener la lista de categorías."; }
+    }
+
+    async Task GuardarAsync()
+    {
+        var r = await Cats.GuardarAsync(form.Id, form.Nombre);
+        ok = r.Ok; mensaje = r.Mensaje;
+        if (r.Ok) form = new();
+        await CargarAsync();
+    }
+}

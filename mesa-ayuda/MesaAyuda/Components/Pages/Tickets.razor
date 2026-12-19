@@ -1,0 +1,123 @@
+@page "/"
+@inject TicketService TicketSvc
+@inject CatalogoService Cat
+@inject CategoriaService Cats
+@inject TecnicoService Tecs
+@inject IJSRuntime JS
+
+<PageTitle>Tickets</PageTitle>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 m-0">Tickets</h1>
+    <a class="btn btn-primary" href="tickets/nuevo"><i class="bi bi-plus-lg"></i> Nuevo ticket</a>
+</div>
+
+@if (error != null) { <div class="alert alert-danger">@error</div> }
+@if (mensaje != null) { <div class="alert @(ok ? "alert-success" : "alert-warning")">@mensaje</div> }
+
+<div class="summary mb-3">
+    <div class="sum-item"><span class="sum-num">@conteos.Sum(c => c.Cantidad)</span><span class="sum-lbl">Total</span></div>
+    <div class="sum-item sum-pend"><span class="sum-num">@conteos.Where(c => !c.EsCierre).Sum(c => c.Cantidad)</span><span class="sum-lbl">Pendientes de resolución</span></div>
+    <div class="sum-item sum-done"><span class="sum-num">@conteos.Where(c => c.EsCierre).Sum(c => c.Cantidad)</span><span class="sum-lbl">Concluidos</span></div>
+    <div class="sum-sep"></div>
+    @foreach (var c in conteos)
+    {
+        <div class="sum-item sum-small"><span class="sum-num">@c.Cantidad</span><span class="sum-lbl"><span class="pill @Ui.Estado(c.Nombre)">@c.Nombre</span></span></div>
+    }
+</div>
+
+<div class="row g-2 mb-3">
+    <div class="col-md-3">
+        <select class="form-select" @bind="estadoF" @bind:after="CargarAsync">
+            <option value="">Todos los estados</option>
+            @foreach (var e in estados) { <option value="@e.Id">@e.Nombre</option> }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select class="form-select" @bind="categoriaF" @bind:after="CargarAsync">
+            <option value="">Todas las categorías</option>
+            @foreach (var c in categorias) { <option value="@c.Id">@c.Nombre</option> }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select class="form-select" @bind="tecnicoF" @bind:after="CargarAsync">
+            <option value="">Todos los responsables</option>
+            <option value="0">Sin asignar</option>
+            @foreach (var t in tecnicos) { <option value="@t.Id">@t.Nombre @(t.Activo ? "" : "(inactivo)") #@t.Id</option> }
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-secondary" @onclick="QuitarFiltros">Quitar filtros</button></div>
+</div>
+
+@if (lista == null) { <p>Cargando…</p> }
+else if (lista.Count == 0) { <div class="alert alert-info">No hay tickets que coincidan con los filtros.</div> }
+else
+{
+    <table class="table table-hover table-fixed">
+        <thead><tr><th>#</th><th>Título</th><th>Categoría</th><th>Prioridad</th><th>Estado</th><th>Responsable</th><th>Creado</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var t in lista)
+        {
+            <tr>
+                <td>@t.Id</td>
+                <td>@t.Titulo</td>
+                <td>@t.Categoria</td>
+                <td><span class="dot @Ui.Prioridad(t.Prioridad)"></span>@t.Prioridad</td>
+                <td><span class="pill @Ui.Estado(t.Estado)">@t.Estado</span></td>
+                <td>@(t.Tecnico == null ? "Sin asignar" : t.Tecnico + (t.TecnicoActivo ? "" : " (inactivo)"))</td>
+                <td>@t.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</td>
+                <td class="text-nowrap">
+                    <a class="btn btn-sm btn-outline-primary" href="tickets/@t.Id"><i class="bi bi-eye"></i> Ver</a>
+                    @if (!t.EsCierre) { <a class="btn btn-sm btn-outline-secondary" href="tickets/@t.Id/editar"><i class="bi bi-pencil"></i> Editar</a> }
+                    <button class="btn btn-sm btn-outline-danger" @onclick="() => EliminarAsync(t)"><i class="bi bi-trash"></i> Eliminar</button>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "tecnico")] public int? TecnicoQ { get; set; }
+    List<TicketInfo>? lista;
+    List<EstadoConteo> conteos = new();
+    List<Estado> estados = new();
+    List<Categoria> categorias = new();
+    List<Tecnico> tecnicos = new();
+    int? estadoF, categoriaF, tecnicoF;
+    string? mensaje, error;
+    bool ok;
+
+    protected override async Task OnInitializedAsync()
+    {
+        tecnicoF = TecnicoQ;
+        try
+        {
+            estados = await Cat.EstadosAsync();
+            categorias = await Cats.ListarAsync();
+            tecnicos = await Tecs.ListarAsync();
+        }
+        catch (Exception) { error = "No se pudieron cargar los catálogos."; }
+        await CargarAsync();
+    }
+
+    async Task CargarAsync()
+    {
+        try
+        {
+            error = null;
+            lista = await TicketSvc.ListarAsync(estadoF, categoriaF, tecnicoF);
+            conteos = await TicketSvc.ConteosAsync();   // siempre sobre el conjunto completo
+        }
+        catch (Exception ex) { Console.Error.WriteLine(ex); error = "No se pudo obtener la lista de tickets. Revise la conexión con la base de datos."; lista = new(); }
+    }
+
+    async Task QuitarFiltros() { estadoF = categoriaF = tecnicoF = null; mensaje = null; await CargarAsync(); }
+
+    async Task EliminarAsync(TicketInfo t)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"¿Eliminar el ticket #{t.Id}? Esta acción no se puede deshacer.")) return;
+        var r = await TicketSvc.EliminarAsync(t.Id);
+        ok = r.Ok; mensaje = r.Mensaje;
+        await CargarAsync();
+    }
+}

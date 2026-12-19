@@ -1,0 +1,16 @@
+@inherits LayoutComponentBase
+
+<div class="shell">
+    <aside class="side no-print">
+        <div class="brand"><i class="bi bi-life-preserver"></i><span>Mesa de ayuda</span></div>
+        <nav>
+            <NavLink href="" Match="NavLinkMatch.All"><i class="bi bi-ticket-detailed"></i>Tickets</NavLink>
+            <NavLink href="tecnicos"><i class="bi bi-people"></i>Técnicos</NavLink>
+            <NavLink href="categorias"><i class="bi bi-tags"></i>Categorías</NavLink>
+            <div class="side-group">Reportes</div>
+            <NavLink href="reportes/carga"><i class="bi bi-bar-chart"></i>Carga por técnico</NavLink>
+            <NavLink href="reportes/pendientes"><i class="bi bi-hourglass-split"></i>Pendientes</NavLink>
+        </nav>
+    </aside>
+    <main class="content">@Body</main>
+</div>

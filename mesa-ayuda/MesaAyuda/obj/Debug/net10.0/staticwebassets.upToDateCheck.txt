@@ -1,0 +1,6 @@
+wwwroot\app.css
+C:\Users\Usuario\.nuget\packages\microsoft.aspnetcore.app.internal.assets\10.0.16\build\..\_framework\blazor.web.js
+C:\Users\Usuario\.nuget\packages\microsoft.aspnetcore.app.internal.assets\10.0.16\build\..\_framework\blazor.server.js
+C:\Users\Usuario\Downloads\mesa-ayuda\MesaAyuda\wwwroot\app.css
+C:\Users\Usuario\.nuget\packages\microsoft.aspnetcore.app.internal.assets\10.0.16\_framework\blazor.web.js
+C:\Users\Usuario\.nuget\packages\microsoft.aspnetcore.app.internal.assets\10.0.16\_framework\blazor.server.js

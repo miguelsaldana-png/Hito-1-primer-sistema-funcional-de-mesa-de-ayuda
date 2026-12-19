@@ -1,0 +1,91 @@
+@page "/reportes/pendientes"
+@inject ReporteService Rep
+@inject CategoriaService Cats
+@inject CatalogoService Cat
+@inject IJSRuntime JS
+
+<PageTitle>Reporte: pendientes</PageTitle>
+<div class="no-print">
+    <div class="row g-2 mb-3">
+        <div class="col-md-3">
+            <label class="form-label">Prioridad</label>
+            <select class="form-select" @bind="prioridad" @bind:after="GenerarAsync">
+                <option value="">Todas</option>
+                @foreach (var p in prioridades) { <option value="@p.Id">@p.Nombre</option> }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Categoría</label>
+            <select class="form-select" @bind="categoria" @bind:after="GenerarAsync">
+                <option value="">Todas</option>
+                @foreach (var c in categorias) { <option value="@c.Id">@c.Nombre</option> }
+            </select>
+        </div>
+        <div class="col-auto align-self-end">
+            <button class="btn btn-outline-secondary" @onclick="Limpiar">Quitar filtros</button>
+            <button class="btn btn-primary" @onclick='() => JS.InvokeVoidAsync("print")'>Obtener PDF (imprimir)</button>
+        </div>
+    </div>
+</div>
+
+<h1 class="h4">Reporte: solicitudes pendientes por prioridad y antigüedad</h1>
+<p class="mb-1"><em>Pregunta:</em> ¿qué solicitudes siguen sin resolverse y cuáles debo atender primero?
+   <em>Usuario:</em> responsable de la mesa de ayuda. <em>Decisión:</em> definir el orden de atención y detectar tickets muy antiguos o sin responsable.</p>
+<p><strong>Criterio aplicado:</strong> @Criterio &nbsp;|&nbsp; Generado: @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
+
+@if (error != null) { <div class="alert alert-danger">@error</div> }
+else if (filas == null) { <p>Cargando…</p> }
+else if (filas.Count == 0) { <div class="alert alert-info">No hay solicitudes pendientes que coincidan con el criterio seleccionado.</div> }
+else
+{
+    <h2 class="h6">Resumen por prioridad</h2>
+    <table class="table table-bordered table-sm" style="max-width:520px">
+        <thead><tr><th>Prioridad</th><th class="text-end">Pendientes</th><th class="text-end">Días abiertos (promedio)</th></tr></thead>
+        <tbody>
+        @foreach (var g in filas.GroupBy(f => f.Prioridad))
+        {
+            <tr><td>@g.Key</td><td class="text-end">@g.Count()</td><td class="text-end">@g.Average(x => x.DiasAbierto).ToString("0.0")</td></tr>
+        }
+        </tbody>
+        <tfoot><tr class="fw-bold"><td>Total general</td><td class="text-end">@filas.Count</td><td class="text-end">@filas.Average(x => x.DiasAbierto).ToString("0.0")</td></tr></tfoot>
+    </table>
+
+    <h2 class="h6 mt-3">Detalle (más prioritarios y antiguos primero)</h2>
+    <table class="table table-bordered table-sm">
+        <thead><tr><th>#</th><th>Título</th><th>Categoría</th><th>Prioridad</th><th>Estado</th><th>Responsable</th><th>Creado</th><th class="text-end">Días abierto</th></tr></thead>
+        <tbody>
+        @foreach (var t in filas)
+        {
+            <tr><td>@t.Id</td><td>@t.Titulo</td><td>@t.Categoria</td><td>@t.Prioridad</td><td>@t.Estado</td>
+                <td>@(t.Tecnico == null ? "Sin asignar" : t.Tecnico + (t.TecnicoActivo ? "" : " (inactivo)"))</td>
+                <td>@t.FechaCreacion.ToString("dd/MM/yyyy")</td><td class="text-end">@t.DiasAbierto</td></tr>
+        }
+        </tbody>
+    </table>
+    <p class="small text-muted">Pendiente = ticket en un estado que no es de cierre. Días abierto = días desde la creación hasta hoy.</p>
+}
+
+@code {
+    List<TicketInfo>? filas;
+    List<Categoria> categorias = new();
+    List<Prioridad> prioridades = new();
+    int? prioridad, categoria;
+    string? error;
+
+    string Criterio => "Prioridad: " + (prioridad == null ? "todas" : prioridades.FirstOrDefault(p => p.Id == prioridad)?.Nombre ?? "—")
+        + "; Categoría: " + (categoria == null ? "todas" : categorias.FirstOrDefault(c => c.Id == categoria)?.Nombre ?? "—");
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { categorias = await Cats.ListarAsync(); prioridades = await Cat.PrioridadesAsync(); } catch (Exception) { }
+        await GenerarAsync();
+    }
+
+    async Task GenerarAsync()
+    {
+        try { error = null; filas = await Rep.PendientesAsync(prioridad, categoria); }
+        catch (Exception) { error = "Error al obtener la información del reporte. Intente nuevamente."; filas = null; }
+    }
+
+    async Task Limpiar() { prioridad = categoria = null; await GenerarAsync(); }
+}
