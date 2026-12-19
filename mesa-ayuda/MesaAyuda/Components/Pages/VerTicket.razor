@@ -1,0 +1,148 @@
+@page "/tickets/{Id:int}"
+@inject TicketService Tickets
+@inject CatalogoService Cat
+@inject TecnicoService Tecs
+
+<PageTitle>Ticket #@Id</PageTitle>
+@if (error != null) { <div class="alert alert-danger">@error</div> <a href="">Volver al listado</a> }
+else if (t is null) { <p>Cargando…</p> }
+else
+{
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h1 class="h3 m-0">#@t.Id — @t.Titulo</h1>
+        <div>
+            @if (!t.EsCierre) { <a class="btn btn-outline-secondary" href="tickets/@t.Id/editar">Editar</a> }
+            <a class="btn btn-outline-primary" href="">Volver al listado</a>
+        </div>
+    </div>
+    @if (mensaje != null) { <div class="alert @(ok ? "alert-success" : "alert-warning")">@mensaje</div> }
+
+    <div class="row">
+        <div class="col-md-6">
+            <dl class="row">
+                <dt class="col-4">Estado</dt><dd class="col-8"><span class="pill @Ui.Estado(t.Estado)">@t.Estado</span></dd>
+                <dt class="col-4">Categoría</dt><dd class="col-8">@t.Categoria</dd>
+                <dt class="col-4">Prioridad</dt><dd class="col-8"><span class="dot @Ui.Prioridad(t.Prioridad)"></span>@t.Prioridad</dd>
+                <dt class="col-4">Responsable</dt><dd class="col-8">@(t.Tecnico == null ? "Sin asignar" : t.Tecnico + (t.TecnicoActivo ? "" : " (inactivo)"))</dd>
+                <dt class="col-4">Creado</dt><dd class="col-8">@t.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</dd>
+                <dt class="col-4">Cierre vigente</dt><dd class="col-8">@(t.FechaCierre?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
+                <dt class="col-4">Descripción</dt><dd class="col-8">@t.Descripcion</dd>
+            </dl>
+        </div>
+        <div class="col-md-6">
+            <div class="card mb-3"><div class="card-body">
+                <h2 class="h6">Responsable</h2>
+                @if (t.EsCierre) { <p class="text-muted mb-0">Ticket cerrado: reábralo para cambiar el responsable.</p> }
+                else
+                {
+                    <div class="input-group">
+                        <select class="form-select" @bind="tecnicoSel">
+                            <option value="">Seleccione técnico activo…</option>
+                            @foreach (var x in activos) { <option value="@x.Id">@x.Nombre — @x.Especialidad (#@x.Id)</option> }
+                        </select>
+                        <button class="btn btn-outline-primary" disabled="@(tecnicoSel is null)" @onclick="() => Aplicar(() => Tickets.AsignarAsync(Id, tecnicoSel))">Asignar / cambiar</button>
+                        @if (t.TecnicoId != null) { <button class="btn btn-outline-danger" @onclick="() => Aplicar(() => Tickets.AsignarAsync(Id, null))">Retirar</button> }
+                    </div>
+                }
+            </div></div>
+
+            <div class="card mb-3"><div class="card-body">
+                @if (!t.EsCierre)
+                {
+                    <h2 class="h6">Cambiar estado (cerrar = elegir "Cerrado"; el motivo es la resolución)</h2>
+                    <select class="form-select mb-2" @bind="estadoSel">
+                        <option value="0">Seleccione nuevo estado…</option>
+                        @foreach (var e in estados) { <option value="@e.Id">@e.Nombre</option> }
+                    </select>
+                    <textarea class="form-control mb-2" rows="2" placeholder="Motivo del cambio *" @bind="motivo" @bind:event="oninput"></textarea>
+                    <button class="btn btn-primary" @onclick="() => Aplicar(() => Tickets.CambiarEstadoAsync(Id, estadoSel, motivo))">Registrar cambio</button>
+                }
+                else
+                {
+                    <h2 class="h6">Reabrir ticket</h2>
+                    <textarea class="form-control mb-2" rows="2" placeholder="Motivo de la reapertura *" @bind="motivo" @bind:event="oninput"></textarea>
+                    <button class="btn btn-warning" @onclick="() => Aplicar(() => Tickets.ReabrirAsync(Id, motivo))">Reabrir</button>
+                }
+            </div></div>
+
+            <div class="card"><div class="card-body">
+                <h2 class="h6">Agregar comentario</h2>
+                <textarea class="form-control mb-2" rows="2" @bind="comentario" @bind:event="oninput"></textarea>
+                <button class="btn btn-outline-primary" @onclick="() => Aplicar(() => Tickets.ComentarAsync(Id, comentario))">Agregar comentario</button>
+            </div></div>
+        </div>
+    </div>
+
+    <h2 class="h5 mt-4">Seguimiento (orden cronológico)</h2>
+    @if (eventos.Count == 0) { <div class="alert alert-info">Este ticket todavía no tiene cambios de estado ni comentarios.</div> }
+    else
+    {
+        <table class="table table-sm">
+            <thead><tr><th>Fecha</th><th>Tipo</th><th>Cambio</th><th>Texto / motivo</th></tr></thead>
+            <tbody>
+            @foreach (var ev in eventos)
+            {
+                <tr>
+                    <td class="text-nowrap">@ev.Fecha.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                    <td><span class="badge @Clase(ev.Tipo)">@ev.Tipo</span></td>
+                    <td>@ev.Detalle</td>
+                    <td>@ev.Texto</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    TicketInfo? t;
+    List<Estado> estados = new();
+    List<Tecnico> activos = new();
+    List<Evento> eventos = new();
+    int? tecnicoSel;
+    int estadoSel;
+    string motivo = "", comentario = "";
+    string? mensaje, error;
+    bool ok;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        mensaje = null; motivo = comentario = ""; estadoSel = 0; tecnicoSel = null;   // al elegir otro ticket se limpia el formulario
+        await CargarAsync();
+    }
+
+    async Task CargarAsync()
+    {
+        try
+        {
+            error = null;
+            t = await Tickets.ObtenerAsync(Id);
+            if (t is null) { error = "El ticket solicitado no existe."; return; }
+            estados = await Cat.EstadosAsync();
+            activos = await Tecs.ListarAsync(true);
+            eventos = await Tickets.HistorialAsync(Id);
+        }
+        catch (Exception) { error = "No se pudo obtener la información del ticket."; t = null; }
+    }
+
+    async Task Aplicar(Func<Task<Resultado>> operacion)
+    {
+        try
+        {
+            var r = await operacion();
+            ok = r.Ok; mensaje = r.Mensaje;
+            if (r.Ok) { motivo = comentario = ""; estadoSel = 0; tecnicoSel = null; }
+        }
+        catch (Exception) { ok = false; mensaje = "Ocurrió un error inesperado; la operación no se realizó."; }
+        await CargarAsync();
+    }
+
+    static string Clase(string tipo) => tipo switch
+    {
+        "Comentario" => "bg-info text-dark",
+        "Cierre" => "bg-success",
+        "Reapertura" => "bg-warning text-dark",
+        _ => "bg-secondary"
+    };
+}

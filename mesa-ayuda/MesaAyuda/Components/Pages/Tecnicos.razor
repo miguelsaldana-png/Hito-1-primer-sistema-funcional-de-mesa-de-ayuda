@@ -1,0 +1,75 @@
+@page "/tecnicos"
+@inject TecnicoService Tecs
+
+<PageTitle>Técnicos</PageTitle>
+<h1 class="h3">Técnicos</h1>
+@if (mensaje != null) { <div class="alert @(ok ? "alert-success" : "alert-warning")">@mensaje</div> }
+
+<div class="card mb-3"><div class="card-body">
+    <h2 class="h6">@(form.Id == 0 ? "Nuevo técnico" : $"Editar técnico #{form.Id}")</h2>
+    <div class="row g-2">
+        <div class="col-md-4"><input class="form-control" placeholder="Nombre *" @bind="form.Nombre" @bind:event="oninput" /></div>
+        <div class="col-md-4"><input class="form-control" placeholder="Especialidad *" @bind="form.Especialidad" @bind:event="oninput" /></div>
+        <div class="col-auto">
+            <button class="btn btn-primary" @onclick="GuardarAsync">Guardar</button>
+            @if (form.Id != 0) { <button class="btn btn-secondary" @onclick="Nuevo">Cancelar</button> }
+        </div>
+    </div>
+</div></div>
+
+@if (lista == null) { <p>Cargando…</p> }
+else if (lista.Count == 0) { <div class="alert alert-info">No hay técnicos registrados.</div> }
+else
+{
+    <table class="table table-striped table-fixed">
+        <thead><tr><th>ID</th><th>Nombre</th><th>Especialidad</th><th>Condición</th><th>Tickets asignados</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var t in lista)
+        {
+            <tr>
+                <td>@t.Id</td><td>@t.Nombre</td><td>@t.Especialidad</td>
+                <td><span class="badge @(t.Activo ? "bg-success" : "bg-secondary")">@(t.Activo ? "Activo" : "Inactivo")</span></td>
+                <td>@t.Asignados</td>
+                <td class="text-nowrap">
+                    <button class="btn btn-sm btn-outline-secondary" @onclick="() => Editar(t)">Editar</button>
+                    <button class="btn btn-sm btn-outline-warning" @onclick="() => CambiarAsync(t)">@(t.Activo ? "Desactivar" : "Activar")</button>
+                    <a class="btn btn-sm btn-outline-primary" href="?tecnico=@t.Id">Ver tickets</a>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+@code {
+    List<Tecnico>? lista;
+    Tecnico form = new();
+    string? mensaje;
+    bool ok;
+
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    async Task CargarAsync()
+    {
+        try { lista = await Tecs.ListarAsync(); }
+        catch (Exception) { lista = new(); ok = false; mensaje = "No se pudo obtener la lista de técnicos."; }
+    }
+
+    void Nuevo() => form = new();
+    void Editar(Tecnico t) => form = new Tecnico { Id = t.Id, Nombre = t.Nombre, Especialidad = t.Especialidad };
+
+    async Task GuardarAsync()
+    {
+        var r = await Tecs.GuardarAsync(form.Id, form.Nombre, form.Especialidad);
+        ok = r.Ok; mensaje = r.Mensaje;
+        if (r.Ok) form = new();
+        await CargarAsync();
+    }
+
+    async Task CambiarAsync(Tecnico t)
+    {
+        var r = await Tecs.CambiarActivoAsync(t.Id, !t.Activo);
+        ok = r.Ok; mensaje = r.Mensaje;
+        await CargarAsync();
+    }
+}

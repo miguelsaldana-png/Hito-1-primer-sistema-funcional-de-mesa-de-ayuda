@@ -1,0 +1,64 @@
+@page "/tickets/nuevo"
+@page "/tickets/{Id:int}/editar"
+@inject TicketService Tickets
+@inject CatalogoService Cat
+@inject CategoriaService Cats
+@inject NavigationManager Nav
+
+<PageTitle>@(Id == 0 ? "Nuevo ticket" : "Editar ticket")</PageTitle>
+<h1 class="h3">@(Id == 0 ? "Nuevo ticket" : $"Editar ticket #{Id}")</h1>
+
+@if (mensaje != null) { <div class="alert alert-danger">@mensaje</div> }
+
+<EditForm Model="form" OnSubmit="GuardarAsync" style="max-width:640px">
+    <div class="mb-3"><label class="form-label">Título *</label><InputText class="form-control" @bind-Value="form.Titulo" /></div>
+    <div class="mb-3"><label class="form-label">Descripción *</label><InputTextArea class="form-control" rows="4" @bind-Value="form.Descripcion" /></div>
+    <div class="mb-3">
+        <label class="form-label">Categoría *</label>
+        <InputSelect class="form-select" @bind-Value="form.CategoriaId">
+            <option value="0">Seleccione…</option>
+            @foreach (var c in categorias) { <option value="@c.Id">@c.Nombre</option> }
+        </InputSelect>
+    </div>
+    <div class="mb-3">
+        <label class="form-label">Prioridad *</label>
+        <InputSelect class="form-select" @bind-Value="form.PrioridadId">
+            <option value="0">Seleccione…</option>
+            @foreach (var p in prioridades) { <option value="@p.Id">@p.Nombre</option> }
+        </InputSelect>
+    </div>
+    <button type="submit" class="btn btn-primary">Guardar</button>
+    <a class="btn btn-secondary" href="@(Id == 0 ? "" : $"tickets/{Id}")">Cancelar</a>
+</EditForm>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    TicketDatos form = new();
+    List<Categoria> categorias = new();
+    List<Prioridad> prioridades = new();
+    string? mensaje;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            categorias = await Cats.ListarAsync();
+            prioridades = await Cat.PrioridadesAsync();
+            if (Id != 0)
+            {
+                var t = await Tickets.ObtenerAsync(Id);
+                if (t is null) { mensaje = "El ticket no existe."; return; }
+                if (t.EsCierre) { mensaje = "El ticket está cerrado. Debe reabrirlo antes de editarlo."; return; }
+                form = new TicketDatos { Titulo = t.Titulo, Descripcion = t.Descripcion, CategoriaId = t.CategoriaId, PrioridadId = t.PrioridadId };
+            }
+        }
+        catch (Exception) { mensaje = "No se pudo cargar la información."; }
+    }
+
+    async Task GuardarAsync()
+    {
+        var r = Id == 0 ? await Tickets.CrearAsync(form) : await Tickets.ActualizarAsync(Id, form);
+        if (r.Ok) Nav.NavigateTo($"tickets/{r.Id}");
+        else mensaje = r.Mensaje;
+    }
+}

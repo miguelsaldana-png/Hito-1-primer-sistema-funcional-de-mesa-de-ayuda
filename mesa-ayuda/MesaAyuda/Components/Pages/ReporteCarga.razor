@@ -1,0 +1,75 @@
+@page "/reportes/carga"
+@inject ReporteService Rep
+@inject CategoriaService Cats
+@inject IJSRuntime JS
+
+<PageTitle>Reporte: carga por técnico</PageTitle>
+<div class="no-print">
+    <div class="row g-2 mb-3">
+        <div class="col-md-3">
+            <label class="form-label">Categoría</label>
+            <select class="form-select" @bind="categoria" @bind:after="GenerarAsync">
+                <option value="">Todas</option>
+                @foreach (var c in categorias) { <option value="@c.Id">@c.Nombre</option> }
+            </select>
+        </div>
+        <div class="col-md-3"><label class="form-label">Creados desde</label><input type="date" class="form-control" @bind="desde" @bind:after="GenerarAsync" /></div>
+        <div class="col-md-3"><label class="form-label">Creados hasta</label><input type="date" class="form-control" @bind="hasta" @bind:after="GenerarAsync" /></div>
+        <div class="col-auto align-self-end">
+            <button class="btn btn-outline-secondary" @onclick="Limpiar">Quitar filtros</button>
+            <button class="btn btn-primary" @onclick='() => JS.InvokeVoidAsync("print")'>Obtener PDF (imprimir)</button>
+        </div>
+    </div>
+</div>
+
+<h1 class="h4">Reporte: carga de trabajo por técnico</h1>
+<p class="mb-1"><em>Pregunta:</em> ¿cuántas solicitudes tiene cada técnico, cuántas siguen pendientes y quién está sobrecargado?
+   <em>Usuario:</em> responsable de la mesa de ayuda. <em>Decisión:</em> reasignar tickets o asignar los que no tienen responsable.</p>
+<p><strong>Criterio aplicado:</strong> @Criterio &nbsp;|&nbsp; Generado: @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
+
+@if (error != null) { <div class="alert alert-danger">@error</div> }
+else if (filas == null) { <p>Cargando…</p> }
+else if (filas.Count == 0) { <div class="alert alert-info">No hay tickets que coincidan con el criterio seleccionado.</div> }
+else
+{
+    <table class="table table-bordered">
+        <thead><tr><th>Responsable</th><th class="text-end">Total</th><th class="text-end">Pendientes</th><th class="text-end">Cerrados</th></tr></thead>
+        <tbody>
+        @foreach (var f in filas) { <tr><td>@f.Tecnico</td><td class="text-end">@f.Total</td><td class="text-end">@f.Pendientes</td><td class="text-end">@f.Cerrados</td></tr> }
+        </tbody>
+        <tfoot><tr class="fw-bold"><td>Total general</td><td class="text-end">@filas.Sum(f => f.Total)</td><td class="text-end">@filas.Sum(f => f.Pendientes)</td><td class="text-end">@filas.Sum(f => f.Cerrados)</td></tr></tfoot>
+    </table>
+    <p class="small text-muted">Pendientes = tickets en estados que no son de cierre. Cerrados = tickets en el estado de cierre. "Sin asignar" agrupa los tickets sin responsable.</p>
+}
+
+@code {
+    List<FilaCarga>? filas;
+    List<Categoria> categorias = new();
+    int? categoria;
+    DateTime? desde, hasta;
+    string? error;
+
+    string Criterio => string.Join("; ", new[] {
+        "Categoría: " + (categoria == null ? "todas" : categorias.FirstOrDefault(c => c.Id == categoria)?.Nombre ?? "—"),
+        "Creados desde: " + (desde?.ToString("dd/MM/yyyy") ?? "sin límite"),
+        "hasta: " + (hasta?.ToString("dd/MM/yyyy") ?? "sin límite") });
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { categorias = await Cats.ListarAsync(); } catch (Exception) { }
+        await GenerarAsync();
+    }
+
+    async Task GenerarAsync()
+    {
+        try
+        {
+            error = null;
+            if (desde != null && hasta != null && hasta < desde) { error = "La fecha 'hasta' no puede ser anterior a 'desde'."; filas = null; return; }
+            filas = await Rep.CargaAsync(categoria, desde, hasta);
+        }
+        catch (Exception) { error = "Error al obtener la información del reporte. Intente nuevamente."; filas = null; }
+    }
+
+    async Task Limpiar() { categoria = null; desde = hasta = null; await GenerarAsync(); }
+}

@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "dgSpecHash": "Gwo83KFVXKM=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\Usuario\\Downloads\\mesa-ayuda\\MesaAyuda\\MesaAyuda.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\Usuario\\.nuget\\packages\\microsoft.aspnetcore.app.internal.assets\\10.0.16\\microsoft.aspnetcore.app.internal.assets.10.0.16.nupkg.sha512",
+    "C:\\Users\\Usuario\\.nuget\\packages\\mysqlconnector\\2.4.0\\mysqlconnector.2.4.0.nupkg.sha512"
+  ],
+  "logs": [
+    {
+      "code": "NU1902",
+      "level": "Warning",
+      "message": "El paquete \"MySqlConnector\" 2.4.0 tiene una vulnerabilidad de gravedad moderada conocida, https://github.com/advisories/GHSA-473q-m89c-ghf8",
+      "projectPath": "C:\\Users\\Usuario\\Downloads\\mesa-ayuda\\MesaAyuda\\MesaAyuda.csproj",
+      "warningLevel": 1,
+      "filePath": "C:\\Users\\Usuario\\Downloads\\mesa-ayuda\\MesaAyuda\\MesaAyuda.csproj",
+      "libraryId": "MySqlConnector",
+      "targetGraphs": [
+        "net10.0"
+      ]
+    }
+  ]
+}
